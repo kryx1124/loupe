@@ -366,6 +366,7 @@ function analyze(el,w,h,subs){
       let ml2=0;for(let yy=c.y0;yy<=c.y1;yy++)for(let xx=c.x0;xx<=c.x1;xx++){sk+=skinRaw[yy*W+xx];ml2+=lum[yy*W+xx];sn++}sk/=sn||1;ml2/=sn||1;
       const face=y+bh/2<.7&&y+bh<.97&&ml2>70&&ml2<215&&sk>.35&&bw*bh<.25&&bw*bh>.01&&(bh*H)/(bw*W)>.8&&(bh*H)/(bw*W)<2.4;
       blobs.push({cls:'blob',x,y,w:bw,h:bh,wt:(.5*Math.sqrt(f)+.1)*(face?1.8:1),skinFace:face,poiB:face?[x+bw/2,y+bh*.42]:[c.mx/c.m/W,c.my/c.m/H]})}
+    if(subs)blobs=blobs.filter(b=>!subs.some(o=>inter(b,o)/(b.w*b.h)>.45||inter(b,o)/(o.w*o.h)>.6));
     blobs.sort((a,b)=>b.wt-a.wt);blobs=blobs.slice(0,3);
   }
   if(subs&&subs.length){
@@ -397,7 +398,12 @@ function makeCtx(A,subs,hz){
       o.poi=[ex,ey];o.core={x:f.x-f.w*.15,y:f.y-f.h*.35,w:f.w*1.3,h:f.h*1.55}}
     else if(o.cls==='person'){o.poi=[o.cx,o.y+o.h*.14];o.core={x:o.x+o.w*.2,y:o.y,w:o.w*.6,h:o.h*.3}}
     else if(o.cls==='blob'){o.poi=o.poiB;o.core={x:o.x+o.w*.1,y:o.y+o.h*.1,w:o.w*.8,h:o.h*.8}}
-    else{o.poi=[o.cx,o.cy];o.core={x:o.x+o.w*.06,y:o.y+o.h*.06,w:o.w*.88,h:o.h*.88}}
+    else{
+      const X0=Math.floor(o.x*W),Y0=Math.floor(o.y*H),X1=Math.max(X0+1,Math.min(W,Math.ceil((o.x+o.w)*W))),Y1=Math.max(Y0+1,Math.min(H,Math.ceil((o.y+o.h)*H))),sm=box(I,W1,X0,Y0,X1,Y1);
+      const sx=sm>0?box(A.IX,W1,X0,Y0,X1,Y1)/sm/W:o.cx,sy=sm>0?box(A.IY,W1,X0,Y0,X1,Y1)/sm/H:o.cy;
+      o.poi=[.4*o.cx+.6*sx,.4*o.cy+.6*sy];
+      o.core=o.w*o.h>.45?{x:clamp(o.poi[0]-o.w*.25),y:clamp(o.poi[1]-o.h*.25),w:o.w*.5,h:o.h*.5}:{x:o.x+o.w*.06,y:o.y+o.h*.06,w:o.w*.88,h:o.h*.88};
+    }
     o.rank=o.wt*Math.sqrt(o.w*o.h)*(1-.35*Math.hypot(o.cx-.5,o.cy-.5));
   }
   if(subs.length){
@@ -437,7 +443,7 @@ function scoreCrop(c,Kc){
       if(core<.98&&core>.02)F.cut+=(main?1.8:.7)*o.wt;else if(core<=.02)F.cut+=(main?2.4:.25)*o.wt;
       if(fin<.985&&fin>.02){
         const feet=o.cls==='person'&&o.y+o.h>c.y+c.h&&(o.y+o.h-(c.y+c.h))/o.h<.12;
-        F.cut+=(feet?.6:o.cls==='person'?.12:.55)*(main?1:.4)*o.wt;
+        F.cut+=(feet?.6:o.cls==='person'||o.w*o.h>.45?.12:.55)*(main?1:.4)*o.wt;
       }
     }
     s-=F.cut;
