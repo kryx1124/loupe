@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Loupe</title>
+<meta name="description" content="A camera that finds the frame: live composition guide, film-style develop and a contact sheet.">
+<meta name="theme-color" content="#120b0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Loupe">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#120b0a;--ink:#f4ebe6;--mut:#b3a29c;--pan:#1e1311;--line:#3a2622;--acc:#ff3d2e;--stage:#0b0706}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:999px;border:1px solid var(--line);background:var(--pan);padding:0 18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hide{display:none!important}.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+h1,h2{line-height:1.05;margin:0}
+.mut{color:var(--mut);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;max-width:1100px;margin:auto;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;letter-spacing:-.01em}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--acc);box-shadow:0 0 14px var(--acc)}
+nav{display:flex;background:var(--pan);border:1px solid var(--line);border-radius:999px;padding:3px}
+nav button{border:0;background:none;min-height:40px;padding:0 13px;font-size:15px}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+
+main{max-width:1100px;margin:auto;padding:0 16px 40px}
+.stage{background:var(--stage);border-radius:20px;padding:10px;display:grid;place-items:center;min-height:52vh;position:relative;overflow:hidden}
+.frame{position:relative;display:inline-block;line-height:0}
+.frame.mirror{transform:scaleX(-1)}
+.stage canvas,.stage video{display:block;max-width:100%;max-height:66vh;width:auto;height:auto;border-radius:3px}
+.frame svg{position:absolute;inset:0;width:100%;height:100%}
+.sweep{position:absolute;top:0;bottom:0;left:0;width:30%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,61,46,.4),transparent);animation:sw .9s ease-in-out infinite}
+@keyframes sw{from{transform:translateX(-110%)}to{transform:translateX(360%)}}
+.tag{position:absolute;left:12px;top:12px;font-size:13px;color:#f4ebe6;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:999px;line-height:1.4;max-width:calc(100% - 24px)}
+.hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.7);padding:8px 16px 8px 10px;border-radius:999px;font-weight:600;font-size:15px;line-height:1.3;max-width:calc(100% - 24px);color:#f4ebe6}
+.hint.ok{background:#f4ebe6;color:#120b0a}
+.hint svg{flex:none}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .35s ease-out}
+@keyframes fl{from{opacity:.85}to{opacity:0}}
+.camerr{text-align:center;max-width:26em;padding:24px;line-height:1.5}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center;margin:16px 0}
+.shut{width:78px;height:78px;border-radius:50%;padding:0;background:var(--acc);border:5px solid var(--bg);box-shadow:0 0 0 2px var(--acc)}
+.round{width:48px;padding:0}
+.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:3px;scroll-snap-type:x mandatory}
+.chips button{flex:none;scroll-snap-align:start}
+.chips button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px}
+.card h2{font-size:20px;margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 12px}
+.move{display:flex;gap:14px;align-items:center}
+.move svg{flex:none}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--acc)}
+
+.looks button{flex-direction:column;border-radius:14px;padding:6px;gap:4px;min-height:0;font-size:13px}
+.looks canvas{width:76px;height:76px;border-radius:9px;display:block}
+.sl{display:grid;gap:2px 20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.sl label.r{display:grid;grid-template-columns:6.2em minmax(0,1fr) 2.4em;align-items:center;gap:10px;min-height:44px}
+.sl output{text-align:end;color:var(--mut);font-size:14px}
+input[type=range]{accent-color:var(--acc);width:100%;height:28px}
+
+.sheet{background:#0d0907;border-radius:16px;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.fr{all:unset;cursor:pointer;display:block;position:relative;padding:18px 5px 34px;background:#1a110e repeating-linear-gradient(90deg,rgba(244,235,230,.8) 0 8px,transparent 8px 18px) 4px 5px/100% 8px no-repeat}
+.fr::after{content:"";position:absolute;left:4px;right:0;bottom:5px;height:8px;background:repeating-linear-gradient(90deg,rgba(244,235,230,.8) 0 8px,transparent 8px 18px)}
+.fr:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.fr img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.fr span{position:absolute;left:8px;bottom:15px;font-size:12px;color:#ff8a3d;line-height:1.2;white-space:nowrap;overflow:hidden;right:6px}
+.empty{color:#b3a29c;padding:36px 16px;text-align:center;grid-column:1/-1}
+
+.lb{position:fixed;inset:0;background:rgba(8,5,4,.96);display:grid;place-items:center;align-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));z-index:9;overflow:auto}
+.lb img{max-width:100%;max-height:70vh;display:block;-webkit-touch-callout:default}
+.lb p{text-align:center;max-width:36em;margin:12px auto 0;color:#d8c8c2}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;z-index:10;font-weight:600;max-width:calc(100% - 32px);text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot"></span>Loupe</div>
+  <nav role="tablist" aria-label="Views">
+    <button role="tab" data-v="shoot" aria-selected="true">Shoot</button>
+    <button role="tab" data-v="dev" aria-selected="false">Develop</button>
+    <button role="tab" data-v="sheet" aria-selected="false">Sheet <span id="cnt"></span></button>
+  </nav>
+</header>
+
+<main>
+<section id="v-shoot">
+  <div class="stage" id="stage1">
+    <div class="frame hide" id="frL"><video id="vid" playsinline muted autoplay></video><svg id="ovL" viewBox="0 0 4 3" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <div class="frame hide" id="fr1"><canvas id="cv1" width="4" height="3"></canvas><svg id="ov" viewBox="0 0 4 3" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <div class="camerr hide" id="camerr"></div>
+    <div class="tag" id="tag1">Starting camera</div>
+    <div class="hint hide" id="hint" aria-live="polite"><svg width="30" height="30" viewBox="-15 -15 30 30" aria-hidden="true"><g id="harr"><line x1="-8" y1="0" x2="8" y2="0" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M2 -6 L8 0 L2 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g><circle id="htgt" r="6" fill="none" stroke="currentColor" stroke-width="3"/></svg><span id="htxt"></span></div>
+    <div class="sweep hide" id="sweep"></div>
+    <div class="flash" id="flash"></div>
+  </div>
+
+  <div class="bar" id="barLive">
+    <button id="lib">Library</button>
+    <button class="shut" id="shut" aria-label="Take photo"></button>
+    <button id="gd" class="on" aria-pressed="true"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5C11.4 16.9 7.1 12.6 1.5 12 7.1 11.4 11.4 7.1 12 1.5z" fill="var(--acc)"/></svg>Guide</button>
+    <button id="flip" class="round" aria-label="Switch camera"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
+  </div>
+  <div class="bar hide" id="barRev">
+    <button id="lib2">Library</button>
+    <button class="pri" id="retake">Back to camera</button>
+    <button id="scan"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5C11.4 16.9 7.1 12.6 1.5 12 7.1 11.4 11.4 7.1 12 1.5z" fill="var(--acc)"/></svg>Rescan</button>
+  </div>
+  <input type="file" id="inCam" class="vh" accept="image/*" capture="environment" tabindex="-1">
+  <input type="file" id="inLib" class="vh" accept="image/*" tabindex="-1">
+
+  <div id="rev" class="hide">
+    <div class="chips" id="sugg" role="group" aria-label="Frames found"></div>
+    <div class="grid2">
+      <div class="card"><h2 id="whyT">Scanning</h2><p class="mut" id="why" style="margin:0"></p></div>
+      <div class="card move">
+        <svg width="58" height="58" viewBox="-29 -29 58 58" aria-hidden="true"><circle r="27" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="2"/><g id="arr"><line x1="-13" y1="0" x2="13" y2="0" stroke="#ff3d2e" stroke-width="4" stroke-linecap="round"/><path d="M5 -9 L14 0 L5 9" fill="none" stroke="#ff3d2e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><circle id="tgt" r="8" fill="none" stroke="#ff3d2e" stroke-width="4"/></svg>
+        <div><b id="mvT">Next time</b><div class="mut" id="mv"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <label class="chk"><input type="checkbox" id="guess"> Train your eye: guess the subject before the scan shows it</label>
+      <div class="mut" id="gres"></div>
+    </div>
+    <div class="bar"><button class="pri" id="toDev">Develop this frame</button></div>
+  </div>
+  <div class="card hide" id="install"><h2>Put Loupe on your Home Screen</h2><p class="mut" id="instTxt" style="margin:0"></p><div class="bar" style="justify-content:flex-start;margin-bottom:0"><button class="pri hide" id="instBtn">Install</button><button id="instX">Got it</button></div></div>
+</section>
+
+<section id="v-dev" class="hide">
+  <div class="stage"><canvas id="cv2" width="4" height="3"></canvas><div class="tag" id="tag2"></div></div>
+  <div class="chips looks" id="looks" role="group" aria-label="Looks" style="margin-top:12px"></div>
+  <div class="card sl">
+    <label class="r">Grain <input type="range" id="grain" min="0" max="100"><output></output></label>
+    <label class="r">Halation <input type="range" id="hal" min="0" max="100"><output></output></label>
+    <label class="r">Light leak <input type="range" id="leak" min="0" max="100"><output></output></label>
+    <label class="r">Vignette <input type="range" id="vig" min="0" max="100"><output></output></label>
+    <label class="r">Fade <input type="range" id="fade" min="0" max="100"><output></output></label>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center">
+      <label class="chk"><input type="checkbox" id="stamp"> Date stamp</label>
+      <label class="chk"><input type="checkbox" id="border"> White border</label>
+      <button id="shuf">New leak</button>
+    </div>
+  </div>
+  <div class="bar"><button class="pri" id="keep">Add to contact sheet</button><button id="dlNow">Save to phone</button></div>
+</section>
+
+<section id="v-sheet" class="hide">
+  <div class="sheet" id="sheet"></div>
+  <p class="mut" id="sheetMsg"></p>
+</section>
+</main>
+
+<div id="lb" class="lb hide" role="dialog" aria-modal="true" aria-label="Photo">
+  <img id="lbImg" alt="Developed photo">
+  <p id="lbHint"></p>
+  <div class="bar"><button class="pri" id="lbSave">Save to phone</button><button id="lbDel">Delete</button><button id="lbX">Close</button></div>
+</div>
+<div class="toast hide" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const cv1=$('#cv1'),cv2=$('#cv2'),ov=$('#ov'),ovL=$('#ovL'),vid=$('#vid');
+let src=null,sugg=[],pick=0,guessPt=null,waiting=false,thumbKey='',view='shoot',state='review';
+let stream=null,facing='environment',guideOn=true,cur=null,loopT=0,camOK=false;
+const S={look:'soft',grain:.35,hal:.3,leak:0,leakSeed:7,vig:.3,fade:0,stamp:false,border:false};
+try{Object.assign(S,JSON.parse(localStorage.getItem('loupe.s')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('loupe.s',JSON.stringify(S))}catch(e){}};
+let tt=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('hide'),2600)}
+
+/* ---------- views ---------- */
+const views={shoot:'#v-shoot',dev:'#v-dev',sheet:'#v-sheet'};
+function show(v){
+  view=v;
+  for(const k in views)$(views[k]).classList.toggle('hide',k!==v);
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
+  if(v==='shoot'&&state==='live')startCam();else stopCam();
+  if(v==='dev')enterDev();
+  if(v==='sheet')drawSheet();
+}
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v)));
+
+/* ---------- live camera ---------- */
+function setState(s){
+  state=s;const live=s==='live';
+  $('#frL').classList.toggle('hide',!live||!camOK);$('#fr1').classList.toggle('hide',live);
+  $('#barLive').classList.toggle('hide',!live);$('#barRev').classList.toggle('hide',live);
+  $('#rev').classList.toggle('hide',live);$('#hint').classList.add('hide');
+  $('#camerr').classList.toggle('hide',!live||camOK);
+}
+function stopCam(){clearTimeout(loopT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+async function startCam(){
+  stopCam();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camFail('This browser can’t show a live camera here.');return}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:3840},height:{ideal:2160}}});
+    if(view!=='shoot'||state!=='live'){stopCam();return}
+    vid.srcObject=stream;await vid.play().catch(()=>{});
+    camOK=true;$('#frL').classList.toggle('mirror',facing==='user');setState('live');
+    $('#tag1').textContent=guideOn?'Guide on: follow the red frame':'Guide off';cur=null;tick();
+  }catch(e){camFail(e&&e.name==='NotAllowedError'?'Camera access was blocked. Allow the camera for this site in your browser settings, then reopen Loupe.':'The camera couldn’t start.')}
+}
+function camFail(msg){
+  camOK=false;const el=$('#camerr');el.innerHTML='';
+  const p=document.createElement('p');p.textContent=msg+' You can still use your phone’s camera app:';
+  const b=document.createElement('button');b.className='pri';b.textContent='Take a photo';b.onclick=()=>$('#inCam').click();
+  el.append(p,b);setState('live');$('#tag1').textContent='No live camera';
+}
+function tick(){
+  clearTimeout(loopT);if(state!=='live'||view!=='shoot'||!stream)return;
+  const W=vid.videoWidth,H=vid.videoHeight;
+  if(W&&guideOn){
+    const r=suggest(analyze(vid,W,H)),top=r.top;
+    const locked=!top||top.w*top.h>.84;
+    const tgt=locked?{x:0,y:0,w:1,h:1,cx:r.list[0].cx,cy:r.list[0].cy}:top;
+    if(!cur)cur={...tgt};else for(const k of ['x','y','w','h','cx','cy'])cur[k]=lerp(cur[k],tgt[k],.4);
+    liveDraw(cur,locked,W,H);
+    const h=$('#hint');h.classList.remove('hide');h.classList.toggle('ok',locked);
+    if(locked){$('#htxt').textContent='Looks good. Shoot.';$('#harr').style.display='none';$('#htgt').style.display=''}
+    else{
+      const g=guide(tgt,W,H);let dx=g.dx;if(facing==='user')dx=-dx;
+      $('#htxt').textContent=g.text.replace(/\.$/,'');
+      const big=g.dir;$('#harr').style.display=big?'':'none';$('#htgt').style.display=big?'none':'';
+      if(big)$('#harr').setAttribute('transform',`rotate(${Math.atan2(g.dy*H,dx*W)*180/Math.PI})`);
+    }
+  }else{ovL.innerHTML='';$('#hint').classList.add('hide')}
+  loopT=setTimeout(tick,200);
+}
+function liveDraw(b,locked,W,H){
+  const u=Math.max(W,H)/400,x=b.x*W,y=b.y*H,w=b.w*W,h=b.h*H,L=Math.min(w,h)*.1,col=locked?'#ffffff':'#ff3d2e';
+  ovL.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let g='';
+  if(!locked)g+=`<path d="M0 0H${W}V${H}H0Z M${x} ${y}V${y+h}H${x+w}V${y}Z" fill="rgba(0,0,0,.45)" fill-rule="evenodd"/>`;
+  for(const i of [1,2])g+=`<line x1="${x+w*i/3}" y1="${y}" x2="${x+w*i/3}" y2="${y+h}" stroke="rgba(255,255,255,.35)" stroke-width="${u}"/><line x1="${x}" y1="${y+h*i/3}" x2="${x+w}" y2="${y+h*i/3}" stroke="rgba(255,255,255,.35)" stroke-width="${u}"/>`;
+  const m=locked?u*8:0;
+  for(const [a,c,dx,dy] of [[x+m,y+m,1,1],[x+w-m,y+m,-1,1],[x+m,y+h-m,1,-1],[x+w-m,y+h-m,-1,-1]])g+=`<path d="M${a+dx*L} ${c}H${a}V${c+dy*L}" fill="none" stroke="${col}" stroke-width="${u*4}" stroke-linecap="round"/>`;
+  g+=`<circle cx="${x+b.cx*w}" cy="${y+b.cy*h}" r="${u*9}" fill="none" stroke="#fff" stroke-width="${u*2}"/>`;
+  ovL.innerHTML=g;
+}
+async function capture(){
+  if(!stream||!vid.videoWidth)return;
+  const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+  let c=null;
+  const track=stream.getVideoTracks()[0];
+  if('ImageCapture' in window&&!/iPhone|iPad|Macintosh/.test(navigator.userAgent)){
+    try{const blob=await Promise.race([new ImageCapture(track).takePhoto(),new Promise((_,j)=>setTimeout(j,2500))]);c=await fileToCanvas(blob)}catch(e){c=null}
+  }
+  if(!c){c=document.createElement('canvas');c.width=vid.videoWidth;c.height=vid.videoHeight;c.getContext('2d').drawImage(vid,0,0)}
+  if(facing==='user'){const m=document.createElement('canvas');m.width=c.width;m.height=c.height;const x=m.getContext('2d');x.translate(c.width,0);x.scale(-1,1);x.drawImage(c,0,0);c=m}
+  stopCam();setSrc(c,'Your shot');
+}
+$('#shut').addEventListener('click',capture);
+$('#gd').addEventListener('click',e=>{guideOn=!guideOn;const b=e.currentTarget;b.classList.toggle('on',guideOn);b.setAttribute('aria-pressed',String(guideOn));cur=null;$('#tag1').textContent=guideOn?'Guide on: follow the red frame':'Guide off'});
+$('#flip').addEventListener('click',()=>{facing=facing==='environment'?'user':'environment';startCam()});
+$('#retake').addEventListener('click',()=>{setState('live');startCam()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if(view==='shoot'&&state==='live')startCam()});
+
+/* ---------- loading files ---------- */
+async function fileToCanvas(f){
+  const url=URL.createObjectURL(f);
+  try{const im=new Image();im.src=url;await im.decode();
+    const k=Math.min(1,3000/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
+  finally{URL.revokeObjectURL(url)}
+}
+async function loadFile(f){
+  if(!f)return;
+  try{const c=await fileToCanvas(f);stopCam();if(view!=='shoot')show('shoot');setSrc(c,'Your photo')}
+  catch(e){toast("That file couldn't be opened. Try a JPEG or PNG.")}
+}
+for(const id of ['#lib','#lib2'])$(id).addEventListener('click',()=>$('#inLib').click());
+for(const id of ['#inCam','#inLib'])$(id).addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
+$('#stage1').addEventListener('dragover',e=>e.preventDefault());
+$('#stage1').addEventListener('drop',e=>{e.preventDefault();loadFile(e.dataTransfer.files[0])});
+
+/* ---------- sample scene ---------- */
+function sample(){
+  const c=document.createElement('canvas');c.width=1600;c.height=1200;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,760);g.addColorStop(0,'#2b3a67');g.addColorStop(.55,'#c8667a');g.addColorStop(1,'#f6b26b');x.fillStyle=g;x.fillRect(0,0,1600,760);
+  g=x.createRadialGradient(470,640,0,470,640,260);g.addColorStop(0,'rgba(255,244,210,1)');g.addColorStop(.25,'rgba(255,210,140,.85)');g.addColorStop(1,'rgba(255,180,120,0)');x.fillStyle=g;x.fillRect(0,300,1000,600);
+  x.fillStyle='#6b4a63';x.beginPath();x.moveTo(0,720);for(let i=0;i<=16;i++)x.lineTo(i*100,690-Math.sin(i*.9)*40-Math.cos(i*.37)*30);x.lineTo(1600,820);x.lineTo(0,820);x.fill();
+  g=x.createLinearGradient(0,760,0,1200);g.addColorStop(0,'#e7a27a');g.addColorStop(1,'#3a2c45');x.fillStyle=g;x.fillRect(0,760,1600,440);
+  x.fillStyle='rgba(255,230,180,.5)';for(let i=0;i<14;i++)x.fillRect(380+Math.sin(i)*30,780+i*22,180-i*9,6);
+  x.fillStyle='#1d1420';x.beginPath();x.moveTo(900,1200);x.quadraticCurveTo(1150,930,1600,900);x.lineTo(1600,1200);x.fill();
+  x.fillStyle='#120c14';x.fillRect(1205,560,22,400);
+  for(const [cx,cy,r] of [[1216,520,120],[1150,600,85],[1290,590,95],[1216,430,80]]){x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
+  return c;
+}
+
+/* ---------- composition analysis ---------- */
+function blur(a,W,H,r){
+  const t=new Float32Array(a.length);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;for(let k=-r;k<=r;k++){const q=x+k;if(q>=0&&q<W){s+=a[y*W+q];n++}}t[y*W+x]=s/n}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let s=0,n=0;for(let k=-r;k<=r;k++){const q=y+k;if(q>=0&&q<H){s+=t[q*W+x];n++}}a[y*W+x]=s/n}
+}
+function norm(a){let m=0;for(let i=0;i<a.length;i++)if(a[i]>m)m=a[i];if(m>0)for(let i=0;i<a.length;i++)a[i]/=m}
+const actx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+function analyze(el,w,h){
+  const k=112/Math.max(w,h),W=Math.max(8,Math.round(w*k)),H=Math.max(8,Math.round(h*k));
+  actx.canvas.width=W;actx.canvas.height=H;actx.drawImage(el,0,0,W,H);
+  const d=actx.getImageData(0,0,W,H).data,N=W*H;
+  const lum=new Float32Array(N),cd=new Float32Array(N),gr=new Float32Array(N);
+  let mr=0,mg=0,mb=0;for(let i=0;i<N;i++){mr+=d[i*4];mg+=d[i*4+1];mb+=d[i*4+2]}mr/=N;mg/=N;mb/=N;
+  for(let i=0;i<N;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];lum[i]=.299*r+.587*g+.114*b;cd[i]=Math.hypot(r-mr,(g-mg)*1.2,b-mb)}
+  for(let y=1;y<H-1;y++)for(let q=1;q<W-1;q++){const i=y*W+q;
+    const gx=lum[i-W+1]+2*lum[i+1]+lum[i+W+1]-lum[i-W-1]-2*lum[i-1]-lum[i+W-1];
+    const gy=lum[i+W-1]+2*lum[i+W]+lum[i+W+1]-lum[i-W-1]-2*lum[i-W]-lum[i-W+1];
+    gr[i]=Math.hypot(gx,gy)}
+  // colour rarity: colours that cover little of the frame stand out (sky, grass, walls don't)
+  const bins=new Int32Array(N),cnt=new Float64Array(512),br=new Float64Array(512),bg=new Float64Array(512),bb=new Float64Array(512);
+  for(let i=0;i<N;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],k2=(r>>5)<<6|(g>>5)<<3|(b>>5);bins[i]=k2;cnt[k2]++;br[k2]+=r;bg[k2]+=g;bb[k2]+=b}
+  const used=[];for(let k2=0;k2<512;k2++)if(cnt[k2]){br[k2]/=cnt[k2];bg[k2]/=cnt[k2];bb[k2]/=cnt[k2];used.push(k2)}
+  const rare=new Float64Array(512);
+  for(const a of used){let s2=0;for(const b of used)s2+=cnt[b]*Math.hypot(br[a]-br[b],bg[a]-bg[b],bb[a]-bb[b]);rare[a]=s2/N}
+  const rr=new Float32Array(N);for(let i=0;i<N;i++)rr[i]=rare[bins[i]];
+  // local contrast: difference from the surrounding area
+  const sur=Float32Array.from(lum);blur(sur,W,H,Math.max(4,Math.round(Math.max(W,H)/8)));
+  for(let i=0;i<N;i++)cd[i]=Math.abs(lum[i]-sur[i]);
+  blur(rr,W,H,1);blur(cd,W,H,2);blur(gr,W,H,3);norm(rr);norm(cd);norm(gr);
+  for(let i=0;i<N;i++)rr[i]=Math.pow(rr[i],2);norm(rr);
+  const s=new Float32Array(N);for(let i=0;i<N;i++)s[i]=.6*rr[i]+.25*cd[i]+.15*gr[i];
+  blur(s,W,H,2);norm(s);for(let i=0;i<N;i++)s[i]*=s[i];
+  const W1=W+1,I=new Float64Array(W1*(H+1)),IX=new Float64Array(W1*(H+1)),IY=new Float64Array(W1*(H+1));
+  for(let y=0;y<H;y++){let a=0,ax=0,ay=0;for(let q=0;q<W;q++){const v=s[y*W+q];a+=v;ax+=v*(q+.5);ay+=v*(y+.5);const j=(y+1)*W1+q+1;I[j]=I[j-W1]+a;IX[j]=IX[j-W1]+ax;IY[j]=IY[j-W1]+ay}}
+  return {W,H,I,IX,IY};
+}
+const box=(T,W1,x0,y0,x1,y1)=>T[y1*W1+x1]-T[y0*W1+x1]-T[y1*W1+x0]+T[y0*W1+x0];
+function iou(a,b){const x=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)),y=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y)),i=x*y;return i/(a.w*a.h+b.w*b.h-i)}
+const PP=[[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3]];
+function suggest(A){
+  const {W,H,I,IX,IY}=A,W1=W+1,tot=box(I,W1,0,0,W,H)||1,meanAll=tot/(W*H),land=W>=H;
+  const cands=[];
+  for(const [rw,rh] of [[3,2],[4,5],[1,1],[16,9],[9,16],[5,4],[3,4],[4,3]]){
+    const r=rw/rh,mw=Math.min(W,H*r);
+    for(const sc of [.5,.6,.7,.8,.9,1]){
+      const cw=Math.round(mw*sc),ch=Math.round(cw/r);
+      if(cw<12||ch<12||cw>W||ch>H)continue;
+      const sx=Math.max(1,(W-cw)/8),sy=Math.max(1,(H-ch)/8);
+      for(let y0=0;y0<=H-ch+.01;y0+=sy)for(let x0=0;x0<=W-cw+.01;x0+=sx){
+        const X0=Math.round(x0),Y0=Math.round(y0),X1=X0+cw,Y1=Y0+ch;if(X1>W||Y1>H)continue;
+        const sum=box(I,W1,X0,Y0,X1,Y1);if(sum<=1e-9)continue;
+        const area=cw*ch,cov=sum/tot,dens=(sum/area)/meanAll;
+        const cx=(box(IX,W1,X0,Y0,X1,Y1)/sum-X0)/cw,cy=(box(IY,W1,X0,Y0,X1,Y1)/sum-Y0)/ch;
+        let th=0,pp=null;for(const p of PP){const v=Math.exp(-((cx-p[0])**2+(cy-p[1])**2)/(2*.07*.07));if(v>th){th=v;pp=p}}
+        const ce=Math.exp(-((cx-.5)**2+(cy-.5)**2)/(2*.06*.06));
+        const b=Math.max(1,Math.round(Math.min(cw,ch)*.05));
+        const inner=box(I,W1,X0+b,Y0+b,X1-b,Y1-b),bArea=area-(cw-2*b)*(ch-2*b);
+        const bord=((sum-inner)/bArea)/(sum/area);
+        const kind=ce*.92>th?'center':'thirds';
+        const score=.9*Math.pow(cov,.8)+.55*Math.max(th,ce*.92)+.2*Math.min(dens,3)/3-.8*clamp(bord-.5,0,2)+((rw>=rh)===land?.06:0);
+        cands.push({x:X0/W,y:Y0/H,w:cw/W,h:ch/H,ratio:rw+':'+rh,cx,cy,pp:kind==='thirds'?pp:null,kind,score});
+      }
+    }
+  }
+  cands.sort((a,b)=>b.score-a.score);
+  const pool=cands.filter(c=>c.w*c.h<.93),out=[];
+  const add=c=>{if(c&&out.length<3&&out.every(o=>iou(o,c)<.6))out.push(c)};
+  add(pool[0]);
+  if(out[0])add(pool.find(c=>c.kind!==out[0].kind&&c.w*c.h>=.42));
+  add(pool.find(c=>c.w*c.h<.42));
+  for(const c of pool){if(out.length>=3)break;add(c)}
+  for(const c of out){if(c.w*c.h<.42)c.kind='tight';c.name=({thirds:'Thirds',center:'Centered',tight:'Close-up'})[c.kind]+' · '+c.ratio}
+  const full={x:0,y:0,w:1,h:1,full:true,kind:'full',name:'As shot',cx:box(IX,W1,0,0,W,H)/tot/W,cy:box(IY,W1,0,0,W,H)/tot/H};
+  return {list:[full,...out],top:cands[0]};
+}
+
+/* ---------- review: scan + overlay ---------- */
+function setSrc(c,label){
+  src=c;setState('review');
+  const k=Math.min(1,1600/Math.max(c.width,c.height));
+  cv1.width=Math.round(c.width*k);cv1.height=Math.round(c.height*k);
+  cv1.getContext('2d').drawImage(c,0,0,cv1.width,cv1.height);
+  $('#tag1').textContent=label;guessPt=null;$('#gres').textContent='';thumbKey='';
+  scan();
+}
+function scan(){
+  $('#sweep').classList.remove('hide');drawOverlay(null);$('#sugg').innerHTML='';
+  $('#whyT').textContent='Scanning';$('#why').textContent='Looking for the strongest frame in this shot.';$('#mv').textContent='';
+  setTimeout(()=>{
+    sugg=suggest(analyze(cv1,cv1.width,cv1.height)).list;pick=sugg.length>1?1:0;
+    $('#sweep').classList.add('hide');
+    if($('#guess').checked&&!guessPt&&sugg.length>1){
+      waiting=true;$('#tag1').textContent='Where does your eye land first? Tap it.';
+      $('#whyT').textContent='Your guess';$('#why').textContent='Tap the photo where you think the subject is. Then Loupe shows its frame.';
+      return;
+    }
+    renderSugg();
+  },650);
+}
+$('#scan').addEventListener('click',()=>{guessPt=null;$('#gres').textContent='';scan()});
+$('#guess').addEventListener('change',()=>{guessPt=null;$('#gres').textContent='';if(src&&state==='review')scan()});
+ov.addEventListener('click',e=>{
+  if(!waiting)return;
+  const r=ov.getBoundingClientRect();guessPt=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];waiting=false;
+  const b=sugg[1],sx=b.x+b.cx*b.w,sy=b.y+b.cy*b.h,W=cv1.width,H=cv1.height;
+  const d=Math.hypot((guessPt[0]-sx)*W,(guessPt[1]-sy)*H)/Math.max(W,H);
+  $('#gres').textContent=d<.06?'Spot on. You found the subject the scan picked.':d<.15?'Close. Your guess is the dashed ring; the scan picked the solid one.':'Look again: the scan thinks the eye goes to the solid ring, not the dashed one.';
+  $('#tag1').textContent='Your shot';renderSugg();
+});
+function renderSugg(){
+  $('#sugg').innerHTML=sugg.map((s,i)=>`<button aria-pressed="${i===pick}" data-i="${i}">${s.name}</button>`).join('');
+  drawOverlay(sugg[pick]);explain(sugg[pick]);
+}
+$('#sugg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pick=+b.dataset.i;thumbKey='';renderSugg()});
+function drawOverlay(s){
+  const W=cv1.width,H=cv1.height,u=Math.max(W,H)/400;ov.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(!s){ov.innerHTML='';return}
+  const x=s.x*W,y=s.y*H,w=s.w*W,h=s.h*H,L=Math.min(w,h)*.09;
+  let g='';
+  if(!s.full)g+=`<path d="M0 0H${W}V${H}H0Z M${x} ${y}V${y+h}H${x+w}V${y}Z" fill="rgba(0,0,0,.62)" fill-rule="evenodd"/>`;
+  for(const i of [1,2])g+=`<line x1="${x+w*i/3}" y1="${y}" x2="${x+w*i/3}" y2="${y+h}" stroke="rgba(255,255,255,.4)" stroke-width="${u}"/><line x1="${x}" y1="${y+h*i/3}" x2="${x+w}" y2="${y+h*i/3}" stroke="rgba(255,255,255,.4)" stroke-width="${u}"/>`;
+  if(!s.full)for(const [a,b,dx,dy] of [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]])g+=`<path d="M${a+dx*L} ${b}H${a}V${b+dy*L}" fill="none" stroke="#ff3d2e" stroke-width="${u*3.5}" stroke-linecap="round"/>`;
+  if(s.pp)g+=`<circle cx="${x+s.pp[0]*w}" cy="${y+s.pp[1]*h}" r="${u*3}" fill="#ff3d2e"/>`;
+  g+=`<circle cx="${x+s.cx*w}" cy="${y+s.cy*h}" r="${u*9}" fill="none" stroke="#fff" stroke-width="${u*2}"/>`;
+  if(guessPt)g+=`<circle cx="${guessPt[0]*W}" cy="${guessPt[1]*H}" r="${u*9}" fill="none" stroke="#ffb070" stroke-width="${u*2}" stroke-dasharray="${u*4} ${u*3}"/>`;
+  ov.innerHTML=g;
+}
+const WHY={
+  thirds:['Thirds','The subject sits near a third line, so the frame has room to breathe on the other side. The eye travels across the picture instead of stopping dead in the middle.'],
+  center:['Centered','The subject is strong enough to hold the middle on its own. A centered frame feels calm and direct, and works best with symmetry or one clear subject.'],
+  tight:['Close-up','Most of the scene wasn’t adding anything. Cutting in tight lets the subject fill the frame and drops distractions at the edges.'],
+  full:['As shot','This is your original framing. The white ring marks where the visual weight sits. Tap a frame Loupe found to see what it trims away.']
+};
+function guide(s,W,H){
+  const dx=s.x+s.w/2-.5,dy=s.y+s.h/2-.5,z=1/Math.max(s.w,s.h),t=[];
+  if(dx>.06)t.push('turn a little right');else if(dx<-.06)t.push('turn a little left');
+  if(dy>.06)t.push('tilt down');else if(dy<-.06)t.push('tilt up');
+  if(z>1.15)t.push(`step closer (about ${z.toFixed(1)}×)`);
+  const ar=(s.w*W)/(s.h*H);
+  if(ar<.95&&W>H)t.push('hold the phone upright');
+  if(ar>1.05&&W<H)t.push('turn the phone sideways');
+  const txt=t.join(', ');
+  return {dx,dy,dir:Math.abs(dx)>.06||Math.abs(dy)>.06,text:t.length?txt[0].toUpperCase()+txt.slice(1)+'.':'Your framing already works. Hold it and shoot.'};
+}
+function explain(s){
+  const w=WHY[s.kind];$('#whyT').textContent=w[0];$('#why').textContent=w[1];
+  const t=s.full?sugg[1]:s;
+  if(!t){$('#mvT').textContent='Next time';$('#mv').textContent='No strong subject found. Try getting closer to something.';$('#arr').style.display='none';$('#tgt').style.display='';return}
+  const g=guide(t,cv1.width,cv1.height);
+  $('#mvT').textContent=s.full?`To get the ${t.name.split(' ')[0]} frame in camera`:'Next time, in camera';
+  $('#mv').textContent=g.text;
+  const big=g.dir;
+  $('#arr').style.display=big?'':'none';$('#tgt').style.display=big?'none':'';
+  if(big)$('#arr').setAttribute('transform',`rotate(${Math.atan2(g.dy*cv1.height,g.dx*cv1.width)*180/Math.PI})`);
+}
+$('#toDev').addEventListener('click',()=>show('dev'));
+
+/* ---------- develop ---------- */
+const LOOKS={
+  natural:{n:'Natural'},
+  soft:{n:'Soft 400',sat:.9,con:.25,warm:.4,fade:.05,sh:[.02,0,.03],hi:[.03,.015,-.02]},
+  gold:{n:'Golden',sat:1.08,con:.35,warm:1,fade:.03,hi:[.05,.03,-.04]},
+  slide:{n:'Slide',sat:1.4,con:.6,warm:.1,sh:[-.01,0,.03]},
+  cine:{n:'Cine',sat:.95,con:.45,warm:.1,sh:[-.03,.02,.07],hi:[.06,.02,-.05]},
+  faded:{n:'Faded',sat:.72,con:.1,warm:.25,fade:.13,sh:[0,.02,.04]},
+  mono:{n:'Mono 400',bw:[.42,.46,.12],con:.7,fade:.04},
+  noir:{n:'Noir',bw:[.3,.59,.11],con:1}
+};
+if(!LOOKS[S.look])S.look='soft';
+function hash(x,y,s){let h=(Math.imul(x,374761393)+Math.imul(y,668265263)+s)|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h>>>0)/4294967296}
+function tiny(c,f){
+  const w=Math.max(4,Math.round(c.width/f)),h=Math.max(4,Math.round(c.height/f));
+  const t=document.createElement('canvas');t.width=w;t.height=h;const x=t.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);
+  const id=x.getImageData(0,0,w,h),d=id.data;
+  for(let p=0;p<d.length;p+=4){const l=(.299*d[p]+.587*d[p+1]+.114*d[p+2])/255,v=Math.max(0,(l-.7)/.3);d[p]=255*v;d[p+1]=62*v;d[p+2]=26*v;d[p+3]=255}
+  x.putImageData(id,0,0);return t;
+}
+function screen(x,t,W,H,a){x.save();x.globalCompositeOperation='screen';x.globalAlpha=a;x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(t,0,0,W,H);x.restore()}
+function leak(x,W,H,a,seed){
+  let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%233280)/233280;
+  const side=Math.floor(rnd()*4),D=Math.max(W,H),cols=['255,96,24','255,40,80','255,190,80'];
+  x.save();x.globalCompositeOperation='screen';x.globalAlpha=a;
+  for(const c of cols){
+    const t=rnd();let cx,cy;
+    if(side===0){cx=-D*.05;cy=t*H}else if(side===1){cx=W+D*.05;cy=t*H}else if(side===2){cx=t*W;cy=-D*.05}else{cx=t*W;cy=H+D*.05}
+    const r=D*(.25+rnd()*.45),g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,`rgba(${c},.95)`);g.addColorStop(.45,`rgba(${c},.45)`);g.addColorStop(1,`rgba(${c},0)`);
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+  }
+  x.restore();
+}
+function vig(x,W,H,a){
+  const g=x.createRadialGradient(W/2,H/2,Math.min(W,H)*.3,W/2,H/2,Math.hypot(W,H)*.55),v=Math.round(255*(1-a*.65));
+  g.addColorStop(0,'#fff');g.addColorStop(1,`rgb(${v},${v},${v})`);
+  x.save();x.globalCompositeOperation='multiply';x.fillStyle=g;x.fillRect(0,0,W,H);x.restore();
+}
+function stamp(x,W,H){
+  const d=new Date(),t=`'${String(d.getFullYear()).slice(2)}  ${d.getMonth()+1}  ${d.getDate()}`,s=Math.max(10,Math.round(Math.min(W,H)*.045));
+  x.save();x.font=`700 ${s}px "Courier New",monospace`;x.textAlign='right';x.textBaseline='bottom';
+  x.fillStyle='#ffb070';x.shadowColor='rgba(255,90,20,.95)';x.shadowBlur=s*.5;
+  x.fillText(t,W*.95,H*.95);x.fillText(t,W*.95,H*.95);x.restore();
+}
+function addBorder(c){
+  const p=Math.round(Math.max(c.width,c.height)*.045),o=document.createElement('canvas');o.width=c.width+p*2;o.height=c.height+p*2;
+  const x=o.getContext('2d');x.fillStyle='#f5f2ec';x.fillRect(0,0,o.width,o.height);x.drawImage(c,p,p);return o;
+}
+function render(cr,st,max,quick){
+  const sw=cr.w*src.width,sh=cr.h*src.height,k=Math.min(1,max/Math.max(sw,sh));
+  const W=Math.max(1,Math.round(sw*k)),H=Math.max(1,Math.round(sh*k));
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+  x.imageSmoothingQuality='high';x.drawImage(src,cr.x*src.width,cr.y*src.height,sw,sh,0,0,W,H);
+  const L=LOOKS[st.look]||LOOKS.natural,id=x.getImageData(0,0,W,H),d=id.data;
+  const fade=(L.fade||0)+st.fade*.18,con=L.con||0,sat=L.sat??1,warm=L.warm||0,s0=L.sh||[0,0,0],h0=L.hi||[0,0,0],bw=L.bw;
+  const lut=new Float32Array(1024);
+  for(let i=0;i<1024;i++){const v=i/1023,s=v*v*(3-2*v);let y=v+(s-v)*con;y=fade+y*(1-fade*1.3);lut[i]=y*255}
+  const g=quick?0:st.grain*.16*255,gs=Math.max(1,Math.round(W/1300));
+  for(let p=0,y=0;y<H;y++){const gy=(y/gs)|0;for(let q=0;q<W;q++,p+=4){
+    let r=d[p]/255,G=d[p+1]/255,b=d[p+2]/255,l;
+    r+=warm*.05;G+=warm*.012;b-=warm*.05;
+    if(bw){l=r*bw[0]+G*bw[1]+b*bw[2];r=G=b=l}
+    else{l=.299*r+.587*G+.114*b;r=l+(r-l)*sat;G=l+(G-l)*sat;b=l+(b-l)*sat}
+    l=clamp(l);const ws=(1-l)*(1-l),wh=l*l;
+    r+=s0[0]*ws+h0[0]*wh;G+=s0[1]*ws+h0[1]*wh;b+=s0[2]*ws+h0[2]*wh;
+    r=lut[(clamp(r)*1023)|0];G=lut[(clamp(G)*1023)|0];b=lut[(clamp(b)*1023)|0];
+    if(g){const n=(hash((q/gs)|0,gy,12345)-.5)*2*g*(.35+2.6*l*(1-l));r+=n;G+=n;b+=n}
+    d[p]=r;d[p+1]=G;d[p+2]=b;
+  }}
+  x.putImageData(id,0,0);
+  if(!quick){
+    if(st.hal>0){const a=tiny(c,10),b=tiny(c,28);screen(x,a,W,H,st.hal*.85);screen(x,b,W,H,st.hal*.7)}
+    if(st.leak>0)leak(x,W,H,st.leak,st.leakSeed);
+  }
+  if(st.vig>0)vig(x,W,H,st.vig);
+  if(!quick&&st.stamp)stamp(x,W,H);
+  return !quick&&st.border?addBorder(c):c;
+}
+const crop=()=>sugg[pick]||{x:0,y:0,w:1,h:1,name:'As shot'};
+let raf=0;
+function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;preview()})}
+function preview(){
+  if(!src)return;const c=render(crop(),S,1100);
+  cv2.width=c.width;cv2.height=c.height;cv2.getContext('2d').drawImage(c,0,0);
+}
+function enterDev(){
+  if(!src)return;
+  $('#tag2').textContent='Frame: '+crop().name;
+  const key=cv1.width+'x'+cv1.height+':'+pick+':'+crop().x+','+crop().y+':'+src.width;
+  if(key!==thumbKey){
+    thumbKey=key;const bx=$('#looks');bx.innerHTML='';
+    for(const k in LOOKS){
+      const b=document.createElement('button');b.dataset.k=k;
+      const c=render(crop(),{...S,look:k,vig:.2,fade:0},150,true);
+      const t=document.createElement('canvas'),m=Math.min(c.width,c.height);t.width=t.height=m;
+      t.getContext('2d').drawImage(c,(c.width-m)/2,(c.height-m)/2,m,m,0,0,m,m);
+      const sp=document.createElement('span');sp.textContent=LOOKS[k].n;b.append(t,sp);bx.append(b);
+    }
+  }
+  document.querySelectorAll('#looks button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===S.look)));
+  preview();
+}
+$('#looks').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.look=b.dataset.k;saveS();
+  document.querySelectorAll('#looks button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.k===S.look)));schedule()});
+for(const k of ['grain','hal','leak','vig','fade']){
+  const el=$('#'+k),out=el.nextElementSibling;el.value=Math.round(S[k]*100);out.textContent=el.value;
+  el.addEventListener('input',()=>{S[k]=el.value/100;out.textContent=el.value;saveS();schedule()});
+}
+for(const k of ['stamp','border']){const el=$('#'+k);el.checked=!!S[k];el.addEventListener('change',()=>{S[k]=el.checked;saveS();schedule()})}
+$('#shuf').addEventListener('click',()=>{S.leakSeed=(S.leakSeed*7+3)%997+1;if(!S.leak){S.leak=.5;$('#leak').value=50;$('#leak').nextElementSibling.textContent='50'}saveS();schedule()});
+
+const toBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+function fname(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `loupe-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`}
+async function saveBlob(blob,fromLB){
+  const file=new File([blob],fname(),{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return}
+    catch(e){if(e.name==='AbortError')return;if(!fromLB){openLB(blob,null,true);return}}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Saved to Downloads');
+}
+$('#keep').addEventListener('click',async e=>{
+  const b=e.currentTarget;b.disabled=true;b.textContent='Developing…';
+  await new Promise(r=>setTimeout(r,40));
+  try{
+    const c=render(crop(),S,2400),blob=await toBlob(c,.92);
+    const k=360/Math.max(c.width,c.height),t=document.createElement('canvas');t.width=Math.round(c.width*k);t.height=Math.round(c.height*k);
+    t.getContext('2d').drawImage(c,0,0,t.width,t.height);const thumb=await toBlob(t,.85);
+    await store.put({id:Date.now(),blob,thumb,look:S.look});updCount();toast('Added to your contact sheet');
+  }catch(err){toast('Could not develop that frame')}
+  b.disabled=false;b.textContent='Add to contact sheet';
+});
+$('#dlNow').addEventListener('click',async e=>{
+  const b=e.currentTarget;b.disabled=true;
+  try{const blob=await toBlob(render(crop(),S,2400),.92);openLB(blob,null,false)}finally{b.disabled=false}
+});
+
+/* ---------- contact sheet storage ---------- */
+const mem=[];let useMem=false,dbp=null;
+function idb(){if(!dbp)dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('loupe',1);r.onupgradeneeded=()=>r.result.createObjectStore('shots',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+function tx(mode,fn){return idb().then(db=>new Promise((res,rej)=>{const t=db.transaction('shots',mode),q=fn(t.objectStore('shots'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)}))}
+const store={
+  all:()=>useMem?Promise.resolve(mem.slice()):tx('readonly',s=>s.getAll()).catch(()=>{useMem=true;return mem.slice()}),
+  put:it=>useMem?(mem.push(it),Promise.resolve()):tx('readwrite',s=>s.put(it)).catch(()=>{useMem=true;mem.push(it)}),
+  del:id=>{const i=mem.findIndex(m=>m.id===id);if(i>=0)mem.splice(i,1);return useMem?Promise.resolve():tx('readwrite',s=>s.delete(id)).catch(()=>{})}
+};
+function updCount(){store.all().then(a=>{$('#cnt').textContent=a.length?String(a.length):''})}
+let urls=[],items=[];
+async function drawSheet(){
+  items=(await store.all()).sort((a,b)=>a.id-b.id);urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+  $('#sheet').innerHTML=items.length?items.map((it,i)=>{const u=URL.createObjectURL(it.thumb);urls.push(u);
+    return `<button class="fr" data-id="${Number(it.id)}" aria-label="Frame ${i+1}"><img src="${u}" alt=""><span>${i+1}A  ${(LOOKS[it.look]||LOOKS.natural).n}</span></button>`}).join('')
+    :'<div class="empty">No frames yet. Develop a shot and tap Add to contact sheet.</div>';
+  $('#sheetMsg').textContent=useMem?'Storage is blocked here, so this sheet clears when you close Loupe. Save keepers to your phone.':items.length?'Tap a frame to view, save or delete it. The sheet lives on this phone.':'';
+}
+$('#sheet').addEventListener('click',e=>{const b=e.target.closest('.fr');if(!b)return;const it=items.find(i=>i.id===+b.dataset.id);if(it)openLB(it.blob,it.id,false)});
+
+/* ---------- lightbox ---------- */
+let lb=null,lbUrl=null,arm=false;
+function openLB(blob,id,hint){
+  if(lbUrl)URL.revokeObjectURL(lbUrl);lbUrl=URL.createObjectURL(blob);$('#lbImg').src=lbUrl;lb={blob,id};arm=false;
+  $('#lbDel').textContent='Delete';$('#lbDel').classList.toggle('hide',id==null);
+  $('#lbHint').textContent=hint?'Tap Save to phone, or press and hold the photo and choose Save to Photos.':'';
+  $('#lb').classList.remove('hide');$('#lbSave').focus();
+}
+function closeLB(){$('#lb').classList.add('hide')}
+$('#lbX').addEventListener('click',closeLB);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLB()});
+$('#lbSave').addEventListener('click',()=>{if(lb)saveBlob(lb.blob,true)});
+$('#lbDel').addEventListener('click',async()=>{
+  if(!lb||lb.id==null)return;
+  if(!arm){arm=true;$('#lbDel').textContent='Tap again to delete';return}
+  await store.del(lb.id);closeLB();drawSheet();updCount();toast('Deleted');
+});
+
+/* ---------- install hint ---------- */
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let deferred=null,seen=false;try{seen=localStorage.getItem('loupe.inst')==='1'}catch(e){}
+if(!standalone&&!seen){
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  $('#instTxt').textContent=ios?'In Safari, tap the Share button, then Add to Home Screen. Loupe then opens full screen like a normal app.':'In Chrome, tap the ⋮ menu, then Add to Home screen (or Install app).';
+  $('#install').classList.remove('hide');
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;$('#instBtn').classList.remove('hide')});
+$('#instBtn').addEventListener('click',async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('#install').classList.add('hide')});
+$('#instX').addEventListener('click',()=>{$('#install').classList.add('hide');try{localStorage.setItem('loupe.inst','1')}catch(e){}});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- start ---------- */
+src=sample();
+updCount();
+setState('live');startCam();
+}
+</script>
+</body>
+</html>
